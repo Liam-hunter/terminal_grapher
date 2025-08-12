@@ -1,0 +1,96 @@
+package main
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"time"
+
+	"golang.org/x/term"
+)
+
+func main() {
+	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	defer term.Restore(int(os.Stdin.Fd()), oldState)
+
+	window, err := newWindow(os.Stdin.Fd())
+	if err != nil {
+		panic(err)
+	}
+
+	p("\033[2J")
+	p("\033[H")
+	p("\033[?25l")
+
+	width := window.width / 4
+	height := window.height - 4
+
+	// xOffset := (window.width - width) / 2
+	// yOffset := (window.height - height) / 2
+
+	xOffset := 10
+	yOffset := 2
+
+	boxOrigin := point{x: xOffset, y: yOffset}
+	box := box{
+		origin: boxOrigin,
+		height: height,
+		width:  width,
+		title:  "Hello, World",
+	}
+
+	go rando(&box)
+
+	b := make([]byte, 1)
+	for {
+		window.updateWindowSize()
+
+		_ = window.insert(box)
+
+		window.draw()
+
+		_, err := os.Stdin.Read(b)
+		if err != nil {
+			fmt.Println(err)
+			break
+		}
+		// check what button pressed
+		switch b[0] {
+		case byte('q'):
+			p("\033[?25h")
+			return
+		case byte('j'):
+			box.setSize(box.width, box.height+1)
+		case byte('k'):
+			box.setSize(box.width, box.height-1)
+		case byte('l'):
+			box.setSize(box.width+1, box.height)
+		case byte('h'):
+			box.setSize(box.width-1, box.height)
+		case byte('J'):
+			box.origin.y = box.origin.y + 1
+		case byte('K'):
+			box.origin.y = box.origin.y - 1
+		case byte('L'):
+			box.origin.x = box.origin.x + 1
+		case byte('H'):
+			box.origin.x = box.origin.x - 1
+		}
+	}
+}
+
+func rando(b *box) {
+	for {
+		// maybe mutex thing here?
+		b.newData(rand.Float64() * 50)
+		time.Sleep(time.Second * 1)
+	}
+}
+
+func p(s string) {
+	fmt.Print(s)
+}
